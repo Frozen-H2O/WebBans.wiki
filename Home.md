@@ -288,104 +288,7 @@ The player should be informed if an admin was called, how much cooldown remains,
 
 ***
 
-## Creating an infraction using tiering policies
-
-If you want to implement https://gflclan.com/forums/topic/68218-new-punishment-system-for-gflbans-03-beta/ (which you should), these API routes will let you do it.
-
-The first component of this is registering an infraction template with GFLBans. This should be done before any bans would be made, probably during plugin init.
-
-The infraction template should only be registered once. You should check to see if you have a policy_id for the offense code before trying again.
-
-You can register the template by POSTing to `/api/infractions/register_policy`
-
-The following data should be posted:
-
-```python
-class RegisterInfractionTieringPolicy:
-    name: str
-    server: Optional[str]
-    include_other_servers: bool = True
-    tier_ttl: int  # How long an infraction counts for tiering purposes
-    default_reason: constr(min_length=1, max_length=280)
-    tiers: List[InfractionTieringPolicyTier]
-
-class InfractionTieringPolicyTier:
-    punishments: List[constr(regex=valid_types_regex)]
-    duration: Optional[conint(gt=0)]
-    dec_online: bool = False
-```
-
-`name` is just a user friendly name of the policy.
-`server` is the SERVER_ID (same one as you stick in the auth header)
-`include_other_servers` is whether or not the server is accepting globals
-`punishments` should be one of `voice_block`, `chat_block`, `ban`, `admin_chat_block`, or `call_admin_block`
-`duration` is the length of the infraction in seconds. OMIT entirely for permanent.
-`dec_online` is whether or not the infraction only decreases while the player is connected to the server. Doesn't work with `ban`
-
-GFLBans will reply with
-
-```python
-class RegisterInfractionTieringPolicyReply:
-    policy_id: str
-```
-
-policy_id is a unique id of the newly created tiering policy that GFLBans uses to identify the saved configuration.
-
-You should save this in local storage (SQLite, config file, etc) and associate it with the offense code as laid out in the above forum post.
-
-When you'd actually like to ban a player, you can POST to `/api/infractions/using_policy` with the following:
-
-```python
-class CreateInfractionUsingPolicy(BaseModel):
-    player: PlayerObjSimple
-    admin: Optional[Initiator]
-    reason: Optional[constr(min_length=1, max_length=280)]
-    scope: constr(regex=r'^(server|global|community)$')  # the plugin should never use community
-    policy_id: str
-    consider_other_policies: List[str] = []
-```
-
-GFLBans will reply with the new Infraction object. You should apply the new restrictions yourself, however GFLBans will also push new state to the server using the RPC system
-
-To implement the revocation code component of the spec, it is recommended that you store the id of the infraction in memory and associate it with a short, randomly generated code.
-
-Should an admin use the revocation code, you should send a PATCH request to `/api/infractions/INFRACTION_ID_HERE` with the following content
-
-```json
-{
-  "admin": {
-    "gs_admin": {
-      "gs_service": "steam",
-      "gs_id": "steamidhere"
-    }
-  },
-  "set_removal_state": true,
-  "removed_by": {
-    "gs_admin": {
-      "gs_service": "steam",
-      "gs_id": "steamidhere"
-    }
-  },
-  "removal_reason": "Revoked in-game using the revocation code."
-}
-```
-
-GFLBans will reply with the altered infraction, but you can probably just ignore it. The revocation code should be removed once it is used.
-
-***
-
-If the plugin should notice that a tiering policy is no longer referenced, it is recommended to unlink the server from the tiering policy to prevent it from cluttering up the WebUI.
-
-```python
-class UnlinkInfractionTieringPolicy(BaseModel):
-    policy_id: str
-```
-
-GFLBans will reply with a 204 once the policy has been unlinked. The server should delete the stored policy ID once it has been unlinked.
-
-## Old style infractions
-
-Some server managers may not with to use !punish, so GFLBans supports infractions that more closely resemble other admin mods too.
+## Standard Infractions
 
 To make one of these infractions, POST to `/api/infractions/` with something like this:
 
@@ -480,3 +383,100 @@ class InfractionStatisticReply(BaseModel):
     call_admin_block_count: PositiveIntIncl0
     warnings_count: PositiveIntIncl0
 ```
+
+## (DEPRECATED) Creating an infraction using tiering policies
+
+This feature is deprecated. It is recommended to use standard infractions, as this feature may be removed in the future.
+
+If you want to implement https://gflclan.com/forums/topic/68218-new-punishment-system-for-gflbans-03-beta/, these API routes will let you do it.
+
+The first component of this is registering an infraction template with GFLBans. This should be done before any bans would be made, probably during plugin init.
+
+The infraction template should only be registered once. You should check to see if you have a policy_id for the offense code before trying again.
+
+You can register the template by POSTing to `/api/infractions/register_policy`
+
+The following data should be posted:
+
+```python
+class RegisterInfractionTieringPolicy:
+    name: str
+    server: Optional[str]
+    include_other_servers: bool = True
+    tier_ttl: int  # How long an infraction counts for tiering purposes
+    default_reason: constr(min_length=1, max_length=280)
+    tiers: List[InfractionTieringPolicyTier]
+
+class InfractionTieringPolicyTier:
+    punishments: List[constr(regex=valid_types_regex)]
+    duration: Optional[conint(gt=0)]
+    dec_online: bool = False
+```
+
+`name` is just a user friendly name of the policy.
+`server` is the SERVER_ID (same one as you stick in the auth header)
+`include_other_servers` is whether or not the server is accepting globals
+`punishments` should be one of `voice_block`, `chat_block`, `ban`, `admin_chat_block`, or `call_admin_block`
+`duration` is the length of the infraction in seconds. OMIT entirely for permanent.
+`dec_online` is whether or not the infraction only decreases while the player is connected to the server. Doesn't work with `ban`
+
+GFLBans will reply with
+
+```python
+class RegisterInfractionTieringPolicyReply:
+    policy_id: str
+```
+
+policy_id is a unique id of the newly created tiering policy that GFLBans uses to identify the saved configuration.
+
+You should save this in local storage (SQLite, config file, etc) and associate it with the offense code as laid out in the above forum post.
+
+When you'd actually like to ban a player, you can POST to `/api/infractions/using_policy` with the following:
+
+```python
+class CreateInfractionUsingPolicy(BaseModel):
+    player: PlayerObjSimple
+    admin: Optional[Initiator]
+    reason: Optional[constr(min_length=1, max_length=280)]
+    scope: constr(regex=r'^(server|global|community)$')  # the plugin should never use community
+    policy_id: str
+    consider_other_policies: List[str] = []
+```
+
+GFLBans will reply with the new Infraction object. You should apply the new restrictions yourself, however GFLBans will also push new state to the server using the RPC system
+
+To implement the revocation code component of the spec, it is recommended that you store the id of the infraction in memory and associate it with a short, randomly generated code.
+
+Should an admin use the revocation code, you should send a PATCH request to `/api/infractions/INFRACTION_ID_HERE` with the following content
+
+```json
+{
+  "admin": {
+    "gs_admin": {
+      "gs_service": "steam",
+      "gs_id": "steamidhere"
+    }
+  },
+  "set_removal_state": true,
+  "removed_by": {
+    "gs_admin": {
+      "gs_service": "steam",
+      "gs_id": "steamidhere"
+    }
+  },
+  "removal_reason": "Revoked in-game using the revocation code."
+}
+```
+
+GFLBans will reply with the altered infraction, but you can probably just ignore it. The revocation code should be removed once it is used.
+
+***
+
+If the plugin should notice that a tiering policy is no longer referenced, it is recommended to unlink the server from the tiering policy to prevent it from cluttering up the WebUI.
+
+```python
+class UnlinkInfractionTieringPolicy(BaseModel):
+    policy_id: str
+```
+
+GFLBans will reply with a 204 once the policy has been unlinked. The server should delete the stored policy ID once it has been unlinked.
