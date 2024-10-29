@@ -227,7 +227,7 @@ It is unnecessary to take action for `call_admin_block` as that is handled by GF
 
 ***
 
-## Utilising VPN features
+## Utilising VPN features (Temporarily Disabled)
 
 You can use GFLBans' built in VPN detection by sending a GET request to `/api/gs/vpn` on player join. The route accepts the following parameters:
 
