@@ -2,7 +2,7 @@
 
 This document contains the necessary information to implement a basic GFLBans plugin.
 
-The GFLBans API can be found at the `/api/v1/` route of the main instance. For example, if your instance is hosted at `bans.gflclan.com`, the api would be at `bans.gflclan.com/api/v1/`
+The GFLBans API can be found at the `/api/` route of the main instance. For example, if your instance is hosted at `bans.gflclan.com`, the api would be at `bans.gflclan.com/api/`
 
 The following sub-routes make up the API:
 
@@ -96,7 +96,7 @@ The GFLBans plugin should periodically send data to GFLBans so that GFLBans can:
  - Update infractions that only decrement while the player is online
  - Display information about the server in the Web UI
 
-The heartbeat route is present at `/api/v1/gs/heartbeat` and should be POSTed with JSON data in the following format:
+The heartbeat route is present at `/api/gs/heartbeat` and should be POSTed with JSON data in the following format:
 
 ```Python
 class Heartbeat:
@@ -149,7 +149,7 @@ It is recommended that a heartbeat is sent each minute, though servers can get a
 
 ## RPC Events
 
-GFLBans uses RPC events to tell the server to do things and to inform it of changes. RPC events can be retrieved by polling `/api/v1/rpc/poll` or sent as they become available by listening on Websocket `/api/v1/rpc/ws`
+GFLBans uses RPC events to tell the server to do things and to inform it of changes. RPC events can be retrieved by polling `/api/rpc/poll` or sent as they become available by listening on Websocket `/api/rpc/ws`
 
 RPC event responses have the generic form
 
@@ -192,7 +192,7 @@ If the player is present in-game, kick them.
 
 GFLBans will send events to the server, however, when a player first joins, you should check a player's infractions to establish their initial state.
 
-To retrieve a player's information, send a GET request to `/api/v1/infractions/check`
+To retrieve a player's information, send a GET request to `/api/infractions/check`
 
 The following parameters are accepted:
 
@@ -229,7 +229,7 @@ It is unnecessary to take action for `call_admin_block` as that is handled by GF
 
 ## Utilising VPN features
 
-You can use GFLBans' built in VPN detection by sending a GET request to `/api/v1/gs/vpn` on player join. The route accepts the following parameters:
+You can use GFLBans' built in VPN detection by sending a GET request to `/api/gs/vpn` on player join. The route accepts the following parameters:
 
 |Parameter|Type|Description|
 |---------|----|-----------|
@@ -256,7 +256,7 @@ The server may choose how to handle `is_cloud_gaming` depending on whether or no
 
 ## Calling an admin
 
-You can utilise GFLBans' implementation of call admin by sending a POST request to `/api/v1/gs/calladmin`.
+You can utilise GFLBans' implementation of call admin by sending a POST request to `/api/gs/calladmin`.
 
 The calladmin route is rate limited to once per 10 minutes by default, but can be overridden to a server's preferred value using the cooldown parameter. Rate limiting is controlled by GFLBans.
 
@@ -296,7 +296,7 @@ The first component of this is registering an infraction template with GFLBans. 
 
 The infraction template should only be registered once. You should check to see if you have a policy_id for the offense code before trying again.
 
-You can register the template by POSTing to `/api/v1/infractions/register_policy`
+You can register the template by POSTing to `/api/infractions/register_policy`
 
 The following data should be posted:
 
@@ -333,7 +333,7 @@ policy_id is a unique id of the newly created tiering policy that GFLBans uses t
 
 You should save this in local storage (SQLite, config file, etc) and associate it with the offense code as laid out in the above forum post.
 
-When you'd actually like to ban a player, you can POST to `/api/v1/infractions/using_policy` with the following:
+When you'd actually like to ban a player, you can POST to `/api/infractions/using_policy` with the following:
 
 ```python
 class CreateInfractionUsingPolicy(BaseModel):
@@ -349,7 +349,7 @@ GFLBans will reply with the new Infraction object. You should apply the new rest
 
 To implement the revocation code component of the spec, it is recommended that you store the id of the infraction in memory and associate it with a short, randomly generated code.
 
-Should an admin use the revocation code, you should send a PATCH request to `/api/v1/infractions/INFRACTION_ID_HERE` with the following content
+Should an admin use the revocation code, you should send a PATCH request to `/api/infractions/INFRACTION_ID_HERE` with the following content
 
 ```json
 {
@@ -387,7 +387,7 @@ GFLBans will reply with a 204 once the policy has been unlinked. The server shou
 
 Some server managers may not with to use !punish, so GFLBans supports infractions that more closely resemble other admin mods too.
 
-To make one of these infractions, POST to `/api/v1/infractions/` with something like this:
+To make one of these infractions, POST to `/api/infractions/` with something like this:
 
 ```python
 class CreateInfraction:
@@ -419,7 +419,7 @@ GFLBans will reply with the new Infraction object. You should apply the new rest
 
 GFLBans supports removing infractions by ID, but often admins want to remove all infractions applying to a player when they execute an in-game unban, so GFLBans supports this
 
-To do this, you can send a POST request to `/api/v1/infractions/remove`.
+To do this, you can send a POST request to `/api/infractions/remove`.
 
 The following must be sent in the body of the post request:
 
@@ -459,7 +459,7 @@ You should invalidate any local state and either:
 
 GFLBans allows you to get the number of past infractions applied on the player.  
 
-To do this, you can send a GET request to `/api/v1/infractions/stats`  
+To do this, you can send a GET request to `/api/infractions/stats`  
 
 The following parameters are accepted:
 
