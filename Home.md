@@ -225,7 +225,7 @@ You should use this to reject the players connection / kick them if they are ban
 
 For the sake of being user friendly, it is recommended that you inform the player of the admin that banned, muted, or gagged them and the reason for which they were punished.
 
-It is unnecessary to take action for `call_admin_block` as that is handled by GFLBans web. Furthermore, `admin_chat_block` and 'item_block' can be ignored if there is no admin chat or item tracking function.
+It is unnecessary to take action for `call_admin_block` as that is handled by GFLBans web. Furthermore, `admin_chat_block` and `item_block` can be ignored if there is no admin chat or item tracking function.
 
 ***
 
