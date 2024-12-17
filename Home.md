@@ -133,6 +133,7 @@ class CheckInfractionsReply:
     ban: Optional[CInfractionSummary]
     admin_chat_block: Optional[CInfractionSummary]
     call_admin_block: Optional[CInfractionSummary]
+    item_block: Optional[CInfractionSummary]
 
 class CInfractionSummary:
     expiration: Optional[PositiveInt]  # Unix timestamp
@@ -212,6 +213,7 @@ class CheckInfractionsReply:
     ban: Optional[CInfractionSummary]
     admin_chat_block: Optional[CInfractionSummary]
     call_admin_block: Optional[CInfractionSummary]
+    item_block: Optional[CInfractionSummary]
 
 class CInfractionSummary:
     expiration: Optional[PositiveInt]  # Unix timestamp
@@ -223,7 +225,7 @@ You should use this to reject the players connection / kick them if they are ban
 
 For the sake of being user friendly, it is recommended that you inform the player of the admin that banned, muted, or gagged them and the reason for which they were punished.
 
-It is unnecessary to take action for `call_admin_block` as that is handled by GFLBans web. Furthermore, `admin_chat_block` can be ignored if there is no admin chat function.
+It is unnecessary to take action for `call_admin_block` as that is handled by GFLBans web. Furthermore, `admin_chat_block` and 'item_block' can be ignored if there is no admin chat or item tracking function.
 
 ***
 
@@ -309,7 +311,7 @@ class CreateInfraction:
 |player|PlayerObjSimple|Self explanatory. The player object|
 |admin|Optional[Initiator]|The admin whom initiated the infraction. **OMIT** for console|
 |reason|constr(min_length=1, max_length=280)|The reason behind the infraction|
-|punishments|List[constr(regex=valid_types_regex)]|Valid punishments are `voice_block`, `chat_block`, `ban`, `admin_chat_block`, `call_admin_block`|
+|punishments|List[constr(regex=valid_types_regex)]|Valid punishments are `voice_block`, `chat_block`, `ban`, `admin_chat_block`, `call_admin_block`, `item_block`|
 |scope|constr(regex=r'^(server\|global\|community)$')|Either `server` or `global`. The plugin should **never** use community|
 |session|bool|Behaves just like in sourcebans when no length is specified. The infraction is set to expire instantly on the web site and the game server should maintain it throughout the map|
 |dec_online_only|bool|Whether the infraction only decreases while the player is connected to the server. Doesn't work for `ban`|
@@ -340,7 +342,7 @@ class RemoveInfractionsOfPlayer:
 |remove_reason|constr(min_length=1, max_length=280)|The infraction removal reason|
 |admin|Optional[Initiator]|The admin that removed the infraction. **OMIT** for console|
 |include_other_servers|bool|Remove `global` bans or `server` bans|
-|restrict_types|Optional[List[constr(regex=valid_types_regex)]]|Valid types are `voice_block`, `chat_block`, `ban`, `admin_chat_block`, `call_admin_block`|
+|restrict_types|Optional[List[constr(regex=valid_types_regex)]]|Valid types are `voice_block`, `chat_block`, `ban`, `admin_chat_block`, `call_admin_block`, `item_block`|
 
 GFLBans will reply with:
 
@@ -375,12 +377,13 @@ The following parameters are accepted:
 
 GFLBans will reply with:
 ```python
-class InfractionStatisticReply(BaseModel):
+class InfractionStatisticsReply(BaseModel):
     voice_block_count: PositiveIntIncl0
     text_block_count: PositiveIntIncl0
     ban_count: PositiveIntIncl0
     admin_chat_block_count: PositiveIntIncl0
     call_admin_block_count: PositiveIntIncl0
+    item_block_count: PositiveIntIncl0
     warnings_count: PositiveIntIncl0
 ```
 
@@ -416,7 +419,7 @@ class InfractionTieringPolicyTier:
 `name` is just a user friendly name of the policy.
 `server` is the SERVER_ID (same one as you stick in the auth header)
 `include_other_servers` is whether or not the server is accepting globals
-`punishments` should be one of `voice_block`, `chat_block`, `ban`, `admin_chat_block`, or `call_admin_block`
+`punishments` should be one of `voice_block`, `chat_block`, `ban`, `admin_chat_block`, `call_admin_block`, or `item_block`
 `duration` is the length of the infraction in seconds. OMIT entirely for permanent.
 `dec_online` is whether or not the infraction only decreases while the player is connected to the server. Doesn't work with `ban`
 
