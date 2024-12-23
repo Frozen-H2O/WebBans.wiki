@@ -301,7 +301,7 @@ class CreateInfraction:
     admin: Optional[Initiator]
     reason: constr(min_length=1, max_length=280)
     punishments: List[constr(regex=valid_types_regex)]
-    scope: constr(regex=r'^(server|global|community)$')  # the plugin should never use community
+    scope: constr(regex=r'^(server|global)$')
     session: bool = False
     dec_online_only: bool = False
 ```
@@ -312,7 +312,7 @@ class CreateInfraction:
 |admin|Optional[Initiator]|The admin whom initiated the infraction. **OMIT** for console|
 |reason|constr(min_length=1, max_length=280)|The reason behind the infraction|
 |punishments|List[constr(regex=valid_types_regex)]|Valid punishments are `voice_block`, `chat_block`, `ban`, `admin_chat_block`, `call_admin_block`, `item_block`|
-|scope|constr(regex=r'^(server\|global\|community)$')|Either `server` or `global`. The plugin should **never** use community|
+|scope|constr(regex=r'^(server\|global)$')|`global` infractions apply to all game servers except those explicitly opting out|
 |session|bool|Behaves just like in sourcebans when no length is specified. The infraction is set to expire instantly on the web site and the game server should maintain it throughout the map|
 |dec_online_only|bool|Whether the infraction only decreases while the player is connected to the server. Doesn't work for `ban`|
 
@@ -441,7 +441,7 @@ class CreateInfractionUsingPolicy(BaseModel):
     player: PlayerObjSimple
     admin: Optional[Initiator]
     reason: Optional[constr(min_length=1, max_length=280)]
-    scope: constr(regex=r'^(server|global|community)$')  # the plugin should never use community
+    scope: constr(regex=r'^(server|global)$')
     policy_id: str
     consider_other_policies: List[str] = []
 ```
