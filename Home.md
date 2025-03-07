@@ -360,9 +360,9 @@ You should invalidate any local state and either:
 
 ***
 
-## Getting infractions count
+## Getting infractions stats
 
-GFLBans allows you to get the number of past infractions applied on the player.  
+GFLBans allows you to get the info about past and current infractions applied to a player.
 
 To do this, you can send a GET request to `/api/infractions/stats`  
 
@@ -372,19 +372,30 @@ The following parameters are accepted:
 |---------|----|-----------|
 |gs_service|str|The service component of the player object, usually `steam`|
 |gs_id|str|The id component of the player object. For steam, this is their steamid64|
-|ip|str|The IP address of the player|
-|include_other_servers|bool|Whether or not to accept global infractions issued on other servers. Should be configurable by the manager||
+|ip|Optional[str]|The IP address of the player|
+|include_other_servers|bool|Whether or not to include global infractions issued on other servers. Should be configurable by the manager|
+|active_only|bool|If true, calculate stats only with infractions currently active on the player.|
+|exclude_removed|bool|If true, will not include manually removed infractions in stats. Does not affect automatically removed (expired) infractions.|
+|online_only|bool|If true, calculate stats only with playtime based infractions (DECL_ONLINE_ONLY).|
+|count_only|bool|If true, only return total numbers of infractions. If false, include longest duration of each infraction type (if at least 1 infraction of that type).|
 
 GFLBans will reply with:
 ```python
 class InfractionStatisticsReply(BaseModel):
     voice_block_count: PositiveIntIncl0
+    voice_block_longest: Optional[PositiveIntIncl0]
     text_block_count: PositiveIntIncl0
+    text_block_longest: Optional[PositiveIntIncl0]
     ban_count: PositiveIntIncl0
+    ban_longest: Optional[PositiveIntIncl0]
     admin_chat_block_count: PositiveIntIncl0
+    admin_chat_block_longest: Optional[PositiveIntIncl0]
     call_admin_block_count: PositiveIntIncl0
+    call_admin_block_longest: Optional[PositiveIntIncl0]
     item_block_count: PositiveIntIncl0
-    warnings_count: PositiveIntIncl0
+    item_block_longest: Optional[PositiveIntIncl0]
+    warning_count: PositiveIntIncl0
+    warning_longest: Optional[PositiveIntIncl0]
 ```
 
 ## (DEPRECATED) Creating an infraction using tiering policies
