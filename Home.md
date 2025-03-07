@@ -54,7 +54,7 @@ class CInfractionSummary:
 
 # SEND ONLY ONE OF THESE FIELDS
 class Initiator:
-    ips_id: Optional[PositiveInt]  # Aurora: Ips id is like the number in their forum profile url
+    ips_id: Optional[PositiveInt]  # Steam32 ID
     mongo_id: Optional[str]        # Internal database id
     gs_admin: Optional[PlayerObjNoIp]
 
