@@ -84,6 +84,11 @@ class Infraction:
 
     # When was the last time a heartbeat caused this to be updated?
     last_heartbeat: Optional[PositiveIntIncl0]
+
+class MessageLog(BaseModel):
+    user: PlayerObj
+    content: constr(min_length=1, max_length=256)
+    created: int # UNIX timestamp
 ```
 
 ***
@@ -96,29 +101,47 @@ The GFLBans plugin should periodically send data to GFLBans so that GFLBans can:
  - Update infractions that only decrement while the player is online
  - Display information about the server in the Web UI
 
-The heartbeat route is present at `/api/gs/heartbeat` and should be POSTed with JSON data in the following format:
-
-```Python
-class Heartbeat:
-    hostname: constr(max_length=96)
-    max_slots: int
-    players: List[PlayerObjIPOptional]
-    operating_system: str
-    mod: str
-    map: str
-    locked: bool = False
-    include_other_servers: bool = True
-```
+The heartbeat route is present at `/api/gs/heartbeat` and should be POSTed with JSON data containing the following parameters:
 |Field|Type|Description|
 |---------|----|-----------|
-|hostname|constr(max_length=96)|The hostname of the server. Type `hostname` in console.|
-|max_slots|int|Max players of the server. Usually using GetMaxHumanPlayers() will work.|
+|hostname|constr(max_length=96)|The hostname of the server. Type `hostname` in console|
+|max_slots|int|Max players of the server. Usually using GetMaxHumanPlayers() will work|
 |players|List[PlayerObjIpOptional]|Self explanatory. A json array of players that follows `PlayerObjIPOptional` class|
+|messages|Optional[List[MessageLog]]|A json array of chat messages for message logging|
 |operating_system|str|`Windows` or `Linux`|
-|mod|str|The name of the game folder (`csgo` for CS:GO, `cstrike` for CS:S, `tf` for TF2)|
+|mod|str|The name of the game folder (`cs2` for CS2, `garrysmod` for GMod)|
 |map|str|The current map|
-|locked|bool|Whether `sv_password` is set so that only people with the password can join.|
-|include_other_servers|bool|If the plugin configuration wants to accept GLOBAL GFL bans|
+|locked|bool = False|Whether `sv_password` is set so that only people with the password can join|
+|include_other_servers|bool = True|If the plugin configuration wants to accept GLOBAL GFL bans|
+
+Example:
+```JSON
+{
+    "hostname":"Test Server",
+    "max_slots":64,
+    "players": [
+        {
+            "gs_service": "steam",
+            "gs_id": "76561198041538434"
+        }
+    ],
+    "messages": [
+        {
+            "user": {
+                "gs_service": "steam",
+                "gs_id": "76561198041538434",
+                "ip": "127.0.0.1"
+            },
+            "content": "Test Message",
+            "created": "1736311320"
+        }
+    ],
+    "operating_system": "windows",
+    "mod": "cs2",
+    "map": "test_map",
+    "include_other_servers": false
+}
+```
 
 The API will reply with a list of `HeartbeatChange` objects:
 
@@ -201,8 +224,18 @@ The following parameters are accepted:
 |---------|----|-----------|
 |gs_service|str|The service component of the player object, usually `steam`|
 |gs_id|str|The id component of the player object. For steam, this is their steamid64|
-|ip|str|The IP address of the player|
-|include_other_servers|bool|Whether or not to accept global infractions issued on other servers. Should be configurable by the manager||
+|ip|Optional[str]|The IP address of the player|
+|include_other_servers|bool = True|Whether or not to accept global infractions issued on other servers. Should be configurable by the manager
+
+Example:
+```JSON
+{
+    "gs_service": "steam",
+    "gs_id": "76561198041538434",
+    "ip": "127.0.0.1",
+    "include_other_servers": true
+}
+```
 
 GFLBans will reply with an object like:
 
@@ -258,24 +291,36 @@ The server may choose how to handle `is_cloud_gaming` depending on whether or no
 
 ## Calling an admin
 
-You can utilise GFLBans' implementation of call admin by sending a POST request to `/api/gs/calladmin`.
+You can utilise GFLBans' implementation of call admin by sending a POST request to `/api/gs/calladmin` with JSON data containing the following parameters.
+|Parameter|Type|Description|
+|---------|----|-----------|
+|caller|PlayerObjNoIp|The player issuing the report/admin call|
+|caller_name|str|The name of the player issuing the report/admin call|
+|include_other_servers|bool = False|Should be true if server is accepting global bans, and false if ignoring them|
+|message|constr(min_length=1, max_length=120)|Reason that the player has given for the report/admin call|
+|cooldown|PositiveInt = 600|The minimum amount of seconds since the previous report/admin call in order for this one to go through|
+|report_target|Optional[PlayerObjNoIp]|The player being reported|
+|report_target_name|Optional[str]|The name of the player being reported|
 
-The calladmin route is rate limited to once per 10 minutes by default, but can be overridden to a server's preferred value using the cooldown parameter. Rate limiting is controlled by GFLBans.
-
-The POST sent to GFLBans should look like this:
-
-```python
-class ExecuteCallAdmin:
-    caller: PlayerObjNoIp
-    caller_name: str
-    include_other_servers: bool = False
-    message: constr(min_length=1, max_length=120)
-    cooldown: PositiveInt = 600  # seconds
-    report_target: Optional[PlayerObjNoIp]
-    report_target_name: Optional[str]
+Example:
+```JSON
+{
+    "caller": {
+        "gs_service": "steam",
+        "gs_id": "76561198041538434"
+    },
+    "caller_name": "Ice",
+    "message": "Meanie",
+    "cooldown": 600,
+    "report_target": {
+        "gs_service": "steam",
+        "gs_id": "76561198122734332"
+    },
+    "report_target_name": "Aurora"
+}
 ```
 
-Most of the parameters should be self-explanatory. The include_other_servers parameter should be true if the server is accepting global bans, but false if the server is ignoring them. Specifying report_target will change the call admin embed into a report embed.
+Specifying `report_target` and `report_target_name` will change the admin call embed into a report embed.
 
 GFLBans will send a reply that looks like this:
 
@@ -286,25 +331,13 @@ class ExecuteCallAdminReply:
     cooldown: Optional[PositiveIntIncl0]
 ```
 
-The player should be informed if an admin was called, how much cooldown remains, and whether they are banned from using call admin.
+The player should be informed whether an admin was called. If it failed, they should be informed of the reason why (if they are banned from using the feature or how long of a cooldown remains).
 
 ***
 
 ## Standard Infractions
 
-To make one of these infractions, POST to `/api/infractions/` with something like this:
-
-```python
-class CreateInfraction:
-    duration: Optional[PositiveInt]
-    player: PlayerObjSimple
-    admin: Optional[Initiator]
-    reason: constr(min_length=1, max_length=280)
-    punishments: List[constr(regex=valid_types_regex)]
-    scope: constr(regex=r'^(server|global)$')
-    session: bool = False
-    dec_online_only: bool = False
-```
+To make one of these infractions, POST to `/api/infractions/` with JSON data containing the following parameters:
 |Field|Type|Description|
 |---------|----|-----------|
 |duration|Optional[PositiveInt]|The length of the infraction in seconds. **OMIT** entirely for a permanent length|
@@ -313,8 +346,30 @@ class CreateInfraction:
 |reason|constr(min_length=1, max_length=280)|The reason behind the infraction|
 |punishments|List[constr(regex=valid_types_regex)]|Valid punishments are `voice_block`, `chat_block`, `ban`, `admin_chat_block`, `call_admin_block`, `item_block`|
 |scope|constr(regex=r'^(server\|global)$')|`global` infractions apply to all game servers except those explicitly opting out|
-|session|bool|Behaves just like in sourcebans when no length is specified. The infraction is set to expire instantly on the web site and the game server should maintain it throughout the map|
-|dec_online_only|bool|Whether the infraction only decreases while the player is connected to the server. Doesn't work for `ban`|
+|session|bool = False|Behaves just like in sourcebans when no length is specified. The infraction is set to expire instantly on the web site and the game server should maintain it throughout the map|
+|dec_online_only|bool = False|Whether the infraction only decreases while the player is connected to the server. Doesn't work for `ban`|
+
+Example:
+```JSON
+{
+    "player": {
+        "gs_service": "steam",
+        "gs_id": "76561198041538434"
+    },
+    "admin": {
+        "gs_admin": {
+            "gs_service": "steam",
+            "gs_id": "76561198041538434"
+        }
+    },
+    "reason": "test mute + ban",
+    "punishments": [
+        "voice_block",
+        "ban"
+    ],
+    "scope": "global"
+}
+```
 
 GFLBans will reply with the new Infraction object. You should apply the new restrictions yourself, however GFLBans will also push new state to the server using the RPC system
 
@@ -324,25 +379,36 @@ GFLBans will reply with the new Infraction object. You should apply the new rest
 
 GFLBans supports removing infractions by ID, but often admins want to remove all infractions applying to a player when they execute an in-game unban, so GFLBans supports this
 
-To do this, you can send a POST request to `/api/infractions/remove`.
-
-The following must be sent in the body of the post request:
-
-```python
-class RemoveInfractionsOfPlayer:
-    player: PlayerObjNoIp
-    remove_reason: constr(min_length=1, max_length=280)
-    admin: Optional[Initiator]
-    include_other_servers: bool = True
-    restrict_types: Optional[List[constr(regex=valid_types_regex)]]
-```
+To do this, you can send a POST request to `/api/infractions/remove` with JSON data containing the following parameters:
 |Field|Type|Description|
 |---------|----|-----------|
 |player|PlayerObjNoIp|Self explanatory. The player object|
 |remove_reason|constr(min_length=1, max_length=280)|The infraction removal reason|
 |admin|Optional[Initiator]|The admin that removed the infraction. **OMIT** for console|
-|include_other_servers|bool|Remove `global` bans or `server` bans|
+|include_other_servers|bool = True|Remove `global` bans or `server` bans|
 |restrict_types|Optional[List[constr(regex=valid_types_regex)]]|Valid types are `voice_block`, `chat_block`, `ban`, `admin_chat_block`, `call_admin_block`, `item_block`|
+
+Example:
+```JSON
+{
+    "player": {
+        "gs_service": "steam",
+        "gs_id": "76561198041538434"
+    },
+    "admin": {
+        "gs_admin": {
+            "gs_service": "steam",
+            "gs_id": "76561198041538434"
+        }
+    },
+    "remove_reason": "test unmute + unban",
+    "restrict_types": [
+        "voice_block",
+        "ban"
+    ],
+    "include_other_servers": true
+}
+```
 
 GFLBans will reply with:
 
@@ -367,17 +433,27 @@ GFLBans allows you to get the info about past and current infractions applied to
 To do this, you can send a GET request to `/api/infractions/stats`  
 
 The following parameters are accepted:
-
 |Parameter|Type|Description|
 |---------|----|-----------|
 |gs_service|str|The service component of the player object, usually `steam`|
 |gs_id|str|The id component of the player object. For steam, this is their steamid64|
 |ip|Optional[str]|The IP address of the player|
-|include_other_servers|bool|Whether or not to include global infractions issued on other servers. Should be configurable by the manager|
-|active_only|bool|If true, calculate stats only with infractions currently active on the player.|
-|exclude_removed|bool|If true, will not include manually removed infractions in stats. Does not affect automatically removed (expired) infractions.|
-|online_only|bool|If true, calculate stats only with playtime based infractions (DECL_ONLINE_ONLY).|
-|count_only|bool|If true, only return total numbers of infractions. If false, include longest duration of each infraction type (if at least 1 infraction of that type).|
+|include_other_servers|bool = True|Whether or not to include global infractions issued on other servers. Should be configurable by the manager|
+|active_only|bool = True|If true, calculate stats only with infractions currently active on the player.|
+|exclude_removed|bool = False|If true, will not include manually removed infractions in stats. Does not affect automatically removed (expired) infractions.|
+|online_only|bool = False|If true, calculate stats only with playtime based infractions (DECL_ONLINE_ONLY).|
+|count_only|bool = True|If true, only return total numbers of infractions. If false, include longest duration of each infraction type (if at least 1 infraction of that type).|
+
+Example:
+```JSON
+{
+    "gs_service": "steam",
+    "gs_id": "76561198041538434",
+    "exclude_removed": true,
+    "online_only": true,
+    "count_only": false
+}
+```
 
 GFLBans will reply with:
 ```python
